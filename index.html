@@ -326,7 +326,8 @@ ${bar?'BAREM/CÁCH TRÌNH BÀY MẪU CỦA GIÁO VIÊN (ưu tiên áp dụng):\n
 ${pg?'VĂN BẢN ĐỌC HIỂU:\n'+pg+'\n':''}Chấm từng câu theo đúng thang ý trong "scheme" (mỗi ý có điểm tối đa; cho điểm từng ý, tổng không vượt diemToiDa). Nhận xét ngắn, gạch ý, nêu đúng chỗ sai/thiếu.${ex.sub=='Ngữ văn'?'':' Học sinh trình bày theo kiểu gạch ý: chấm theo từng ý, KHÔNG trừ điểm vì thiếu mở bài/kết bài, KHÔNG nhận xét bố cục bài văn.'}${ex.sub=='Toán'?' Môn Toán: chỉ ra bước sai và viết lại bước đúng bằng kí hiệu toán học $...$.':''}
 CÁC CÂU: ${JSON.stringify(qs.map(q=>({id:q.id,kind:q.kind||'',de:q.text,diemToiDa:q.points,scheme:q.scheme,baiLam:ex.ans[q.id]||'(bỏ trống)'})))}
 Trả JSON: ${ex.sub=='Ngữ văn'?'{"r":[{"id":"","score":0,"checks":[{"y":"ý trong scheme","got":true,"pts":0,"comment":"ngắn gọn"}],"structure":"CHỈ với bài làm văn: nhận xét bố cục; nếu sai/không rõ thì gợi ý lại bố cục chuẩn mở–thân–kết dạng gạch ý; câu đọc hiểu để rỗng","rewrite":"1–2 câu/ý của học sinh viết lại hay hơn (nếu có); không cần thì để rỗng"}]}':'{"r":[{"id":"","score":0,"checks":[{"y":"ý trong scheme","got":true,"pts":0,"comment":"ngắn gọn"}],"fix":"các ý còn thiếu hoặc sai, viết lại đúng dạng gạch ý ngắn (không viết đoạn văn)"}]}'}`);
-  r.r.forEach(a=>{const q=ex.qs.find(x=>x.id==a.id);if(!q)return;q.score=Math.min(q.points||ex.pts.essay,Math.max(0,+a.score||0));q.es=a;setH('#es-'+q.id,esHtml(q))});
+ if(!Array.isArray(r?.r)||!r.r.length)throw new Error('AI không trả về bảng chấm hợp lệ.');
+  (Array.isArray(r?.r)?r.r:[]).forEach(a=>{const q=ex.qs.find(x=>x.id==a.id);if(!q)return;q.score=Math.min(q.points||ex.pts.essay,Math.max(0,+a.score||0));q.es=a;setH('#es-'+q.id,esHtml(q))});
   grade(ex);saveEx();if($('#sum'))summary();
  }catch(e){qs.forEach(q=>setH('#es-'+q.id,'Lỗi chấm: '+esc(e.message)))}
 }
