@@ -396,8 +396,8 @@ ex.id=Date.now();delete ex.no;ex.ans={};ex.done=false;delete ex.R;
  ex.qs.forEach(q=>['ok','n','score','an','es','sample'].forEach(k=>delete q[k]));
  S.cur=ex;S.view='exam';startTimer(ex);saveEx();render();
 }
- function del(id){LS('hist',HIST().filter(x=>x.id!=id));render()}
-function vSet(){$('#app').innerHTML=`<div class="card"><h2>Cài đặt</h2><div class="grid" style="margin-top:12px">
+ function del(id){LS('hist',HIST().filter(x=>x.id!=id));LS('dels',[...(LS('dels')||[]),id]);autoSync();render()}
+function vSet(){$('#app').innerHTML=`<div class="card"><h2>Cài đặt</h2><div class="note" style="margin-bottom:12px"><b>Đồng bộ thiết bị</b> (không đồng bộ API key)<div class="row" style="margin-top:8px"><input id="sc" style="max-width:220px" placeholder="mã đồng bộ" value="${esc(LS('sync')||'')}"><button class="s" onclick="$('#sc').value=newCode()">Tạo mã mới</button><button class="p" onclick="doSync()">Đồng bộ ngay</button><span id="ss" class="muted"></span></div></div><div class="grid" style="margin-top:12px">
  <div><label>Gemini API key (nhiều key: cách nhau dấu phẩy)</label><input id="k" type="password" value="${esc(LS('key')||'')}" placeholder="AIza..."></div>
  <div><label>Model (nhiều model: cách nhau dấu phẩy, thử lần lượt)</label><input id="m" value="${esc(LS('model')||'gemini-2.5-flash,gemini-2.5-flash-lite')}"></div>
  <div><label>Model dự phòng (cách nhau dấu phẩy)</label><input id="fb" value="${esc(LS('fallbacks')||'gemini-2.5-flash,gemini-2.5-flash-lite')}"></div></div>
@@ -405,7 +405,37 @@ function vSet(){$('#app').innerHTML=`<div class="card"><h2>Cài đặt</h2><div 
  <label style="margin-top:12px">Câu hỏi mẫu &amp; cách trình bày mẫu (barem của thầy cô) – AI dùng để biết mỗi câu cần trả lời những ý gì</label>
  <textarea id="bm" style="min-height:160px">${esc(LS('barem')||'')}</textarea><input type="file" accept=".docx,.txt,.md" onchange="loadTo(this,'bm')" style="margin-top:6px">
  <div class="row" style="margin-top:12px"><button class="p" onclick="LS('key',$('#k').value.trim());LS('model',$('#m').value.trim());LS('fallbacks',$('#fb').value.trim());LS('barem',$('#bm').value);alert('Đã lưu')">Lưu</button></div></div>`}
-render();
+const DB='https://luyenthi-901ba-default-rtdb.firebaseio.com'; // ← dán địa chỉ của bạn, không có dấu / ở cuối
+const SK=['hist','use','stems','topics','barem','cfg','dels'];
+const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');
+function merge(a,b){
+ const o={},dels=[...new Set([...(a.dels||[]),...(b.dels||[])])],H={};
+ o.dels=dels;
+ [...(b.hist||[]),...(a.hist||[])].forEach(x=>{const y=H[x.id];if(dels.includes(x.id))return;if(!y||!(y.done&&!x.done))H[x.id]=x});
+ o.hist=Object.values(H).sort((p,q)=>q.id-p.id).slice(0,40);o.hist.forEach(x=>delete x.no);
+ o.use={...(b.use||{})};Object.entries(a.use||{}).forEach(([k,v])=>o.use[k]=Math.max(o.use[k]||0,v));
+ o.stems=[...new Set([...(b.stems||[]),...(a.stems||[])])].slice(-200);
+ o.topics={...(b.topics||{}),...(a.topics||{})};
+ o.barem=a.barem||b.barem||'';o.cfg=a.cfg||b.cfg||null;
+ return o;
+}
+async function syncNow(code){
+ code=(code||LS('sync')||'').trim().toLowerCase();
+ if(!/^[a-z0-9]{8,}$/.test(code))throw new Error('Mã phải từ 8 ký tự chữ/số');
+ const u=`${DB}/sync/${code}.json`,r=await fetch(u);
+ if(!r.ok)throw new Error('Không kết nối được (kiểm tra địa chỉ DB và Rules)');
+ const raw=await r.json(),remote=raw?JSON.parse(raw):{},local={};
+ SK.forEach(k=>local[k]=LS(k));
+ const m=merge(local,remote);
+ const w=await fetch(u,{method:'PUT',body:JSON.stringify(JSON.stringify(m))});
+ if(!w.ok)throw new Error('Không ghi được dữ liệu lên server');
+ SK.forEach(k=>{if(m[k]!=null)LS(k,m[k])});
+ LS('sync',code);S.cfg=LS('cfg')||{};
+}
+async function doSync(){const e=$('#ss');e.innerHTML='<span class="spin"></span>';try{await syncNow($('#sc').value);e.textContent='Xong ✓ '+new Date().toLocaleTimeString('vi-VN')}catch(x){e.textContent='Lỗi: '+x.message}}
+let st;function autoSync(){clearTimeout(st);if(LS('sync'))st=setTimeout(()=>syncNow().catch(()=>{}),4000)}
+if(LS('sync'))syncNow().then(()=>render()).catch(()=>{});
+ render();
 </script>
 </body>
 </html>
