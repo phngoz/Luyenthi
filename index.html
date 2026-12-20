@@ -178,7 +178,7 @@ function vCreate(){
   <button class="p" id="bg" onclick="gen()">Tạo đề</button><span id="st" class="muted"></span></div>
  </div>`;
 }
-function resetN(){S.cfg.sub=$('#sub').value;S.cfg.ty=$('#ty').value;S.cfg.n=null;keep();render()}
+function resetN(){const c=S.cfg;c.sub=$('#sub').value;c.ty=$('#ty').value;c.mx=$('#mx').value;c.rf=$('#rf').value;c.pts={mcq:+$('#p0').value,tf:+$('#p1').value,short:+$('#p2').value,essay:+$('#p3').value};c.n=null;LS('cfg',c);render()}
 function keep(){const c=S.cfg;c.sub=$('#sub').value;c.ty=$('#ty').value;c.mx=$('#mx')?.value;c.rf=$('#rf')?.value;
  if($('#n0'))c.n=[0,1,2,3].map(i=>+$('#n'+i).value||0).concat([+$('#min').value||45]);
  if($('#p0'))c.pts={mcq:+$('#p0').value,tf:+$('#p1').value,short:+$('#p2').value,essay:+$('#p3').value};LS('cfg',c)}
@@ -193,7 +193,7 @@ function getTopics(ctx){
  return TPC[key]||(TPC[key]=(async()=>{
   const c=LS('topics')||{};if(c[key])return c[key];
   const r=await gem(`Môn ${ctx.sub} lớp 12 (SGK mới). ${ctx.mx?'Từ MA TRẬN/ĐẶC TẢ sau':'Từ chương trình môn học'}, liệt kê 15–30 đơn vị kiến thức nhỏ mà đề có thể hỏi (với Ngữ văn: các tác phẩm/đoạn trích/vấn đề nghị luận trong phạm vi). Mỗi mục: name (tên chủ đề), levels (các mức nhận thức có trong ma trận; không có thì ["Biết","Hiểu","Vận dụng"]), spec (yêu cầu cần đạt/dạng câu hỏi theo đặc tả, 1 câu ngắn).\nJSON: {"t":[{"name":"","levels":[""],"spec":""}]}\n${ctx.mx||''}`);
-  const list=Array.isArray(r?.t)&&r.t.length?r.t:[{name:ctx.sub,levels:['Biết','Hiểu','Vận dụng'],spec:''}];c[key]=list;LS('topics',c);return list})());
+  const list=Array.isArray(r?.t)&&r.t.length?r.t:[{name:ctx.sub,levels:['Biết','Hiểu','Vận dụng'],spec:''}];c[key]=list;LS('topics',c);return list})().catch(e=>{delete TPC[key];throw e}));
 }
 function pickSlots(T,n){
  const u=LS('use')||{},pool=shuffle(T).sort((a,b)=>(u[a.name]||0)-(u[b.name]||0));
@@ -220,7 +220,7 @@ const GT=sub=>`QUY CÁCH ĐÁP ÁN GỢI Ý: viết GẠCH Ý, mỗi ý một d�
 async function genType(type,n,ctx){
  if(!n)return[];
  const T=await getTopics(ctx),SL=pickSlots(T,n),AA=shuffle(ANG[type]);
- const slots=SL.map((t,i)=>`Câu ${i+1}: chủ đề "${t.name}" (đặc tả: ${t.spec}); mức nhận thức: ${rnd(t.levels)}; kiểu hỏi: ${AA[i%AA.length]}`).join('\n');
+ const slots=SL.map((t,i)=>`Câu ${i+1}: chủ đề "${t.name}" (đặc tả: ${t.spec}); mức nhận thức: ${(Array.isArray(t.levels)&&t.levels.length?rnd(t.levels):'Hiểu')}; kiểu hỏi: ${AA[i%AA.length]}`).join('\n');
  const av=(LS('stems')||[]).slice(-120).map(s=>'- '+s).join('\n');
  const extra=ctx.sub=='Lịch sử'&&ctx.tk=='hsg'?'\n'+HSG_SU:'';
  const p=`Bạn là giáo viên ra đề môn ${ctx.sub} lớp 12, bám sát SGK mới nhất (CT GDPT 2018) và cấu trúc đề tốt nghiệp THPT mới nhất. Kì thi: ${TYPES[ctx.tk]}.
@@ -228,11 +228,11 @@ Hãy ra ${n} ${SPEC[type].replace(/\{P\}/g,ctx.pts.essay)}
 PHÂN CÔNG TỪNG CÂU (bắt buộc bám đúng chủ đề, nằm trong phạm vi ma trận, đúng thứ tự):
 ${slots}
 YÊU CẦU ĐA DẠNG: mỗi lần ra đề phải KHÁC HẲN các lần trước về kiến thức cụ thể được hỏi, ngữ cảnh, số liệu, cách đặt câu hỏi và đáp án; không lặp mô-típ câu cũ dù cùng chủ đề; không chép lại câu đã ra.
-Dùng LaTeX trong $...$ cho công thức. Đáp án phải đúng kiến thức. ${GT(ctx.sub)}${extra}
+Dùng LaTeX trong $...$ cho công thức (trong JSON phải viết hai dấu gạch chéo ngược, ví dụ \\\\frac). Đáp án phải đúng kiến thức. ${GT(ctx.sub)}${extra}
 ${ctx.mx?'MA TRẬN GỐC (chỉ để tham chiếu phạm vi):\n'+ctx.mx.slice(0,5000):''}
 ${ctx.rf?'THAM KHẢO PHONG CÁCH ĐỀ MẪU:\n'+ctx.rf.slice(0,6000):''}
 Mã ngẫu nhiên: ${Math.random().toString(36).slice(2)}. Các câu đã ra gần đây (KHÔNG lặp ý, dạng hỏi):\n${av||'(chưa có)'}`;
- const res=await gem(p);const arr=Array.isArray(res?.q)?res.q:[];return arr.slice(0,n).map((q,i)=>{const o={...q,type,topic:SL[i]?.name};if(type!='essay')return o;const pt=+q.points||+ctx.pts?.essay||2;return{...o,points:pt,scheme:normScheme(q.scheme,pt)}});
+ const res=await gem(p);const arr=Array.isArray(res?.q)?res.q:[];return arr.slice(0,n).map((q,i)=>{const o={...q,type,topic:SL[i]?.name};if(type!='essay')return o;const pt=+q.points||+ctx.pts?.essay||2;return{...o,points:pt,scheme:normScheme(q.scheme,pt)}}).filter(q=>type=='mcq'?(Array.isArray(q.options)&&q.options.length==4&&q.answer>=0&&q.answer<4):type=='tf'?(Array.isArray(q.statements)&&q.statements.length==4):!!q.text);
 }
 async function genVan(ctx,n){
  const rd=ctx.tk=='hsg'?0:Math.min(5,n),wr=n-rd,T=await getTopics(ctx);
@@ -252,13 +252,13 @@ async function genVan(ctx,n){
  return(await Promise.all(jobs)).flat();
 }
 async function gen(){
- keep();const c=S.cfg,n=c.n;if(n.every((x,i)=>i<4&&!x)){alert('Hãy nhập số câu ≥ 1.');return}
+ keep();const c=S.cfg,n=c.n;if(n.slice(0,4).every(x=>!x)){alert('Hãy nhập số câu ≥ 1.');return}
  $('#bg').disabled=1;$('#st').innerHTML='<span class="spin"></span> Đang tạo đề song song theo từng phần...';
  try{const ctx={sub:c.sub,tk:c.ty,mx:c.mx,rf:c.rf,pts:c.pts};
   const [a,b,d,e]=await Promise.all([genType('mcq',n[0],ctx),genType('tf',n[1],ctx),genType('short',n[2],ctx),c.sub=='Ngữ văn'?genVan(ctx,n[3]):genType('essay',n[3],ctx)]);
   a.forEach(q=>{const k=q.options[q.answer];q.options=shuffle(q.options);q.answer=q.options.indexOf(k)});
   const qs=[...shuffle(a),...shuffle(b),...shuffle(d),...e].map((q,i)=>({...q,id:'q'+(i+1)}));
-  const stems=LS('stems')||[];qs.forEach(q=>stems.push(q.text.slice(0,90)));LS('stems',stems.slice(-200));
+  const stems=LS('stems')||[];qs.forEach(q=>stems.push(String(q.text||'').slice(0,90)));LS('stems',stems.slice(-200));
   const ex={id:Date.now(),sub:c.sub,ty:c.ty,min:n[4],pts:{...c.pts},qs,ans:{},date:new Date().toLocaleString('vi-VN'),done:false};
   S.cur=ex;S.view='exam';startTimer(ex);render();
  }catch(e){$('#st').textContent='Lỗi: '+e.message;$('#bg').disabled=0}
@@ -306,7 +306,7 @@ function grade(ex){const P=ex.pts,R={mcq:[0,0],tf:[0,0],short:[0,0],essay:[0,0]}
  ex.R=R}
 function summary(){const ex=S.cur,R=ex.R,e=Object.values(R).reduce((a,b)=>a+b[0],0),m=Object.values(R).reduce((a,b)=>a+b[1],0);
  const names={mcq:'Trắc nghiệm',tf:'Đúng/sai',short:'Trả lời ngắn',essay:'Tự luận'};
- $('#sum').innerHTML=`<div class="row" style="justify-content:space-between"><div><h2>Kết quả – ${ex.sub} (${TYPES[ex.ty]})</h2><div class="score">${m?(e/m*10).toFixed(2):0}<small style="font-size:16px"> /10</small></div></div>
+ $('#sum').innerHTML=`<div class="row" style="justify-content:space-between"><div><h2>Kết quả – ${ex.sub} (${TYPES[ex.ty]})${ex.no?' · Đề '+ex.no:''}</h2><div class="score">${m?(e/m*10).toFixed(2):0}<small style="font-size:16px"> /10</small></div></div>
  <div>${Object.entries(R).filter(([k,v])=>v[1]).map(([k,v])=>`<div>${names[k]}: <b>${+v[0].toFixed(2)}</b> / ${+v[1].toFixed(2)}</div>`).join('')}</div><button class="s" onclick="go('create')">Tạo đề mới</button></div>`}
 async function submit(auto){
  clearInterval(S.timer);const ex=S.cur;ex.done=true;grade(ex);S.view='review';saveEx();render();
@@ -358,14 +358,23 @@ async function sampleEssay(ex,q){
  }catch(e){setH('#sm-'+q.id,'Lỗi: '+esc(e.message))}}
 
 /* ---------- lịch sử & cài đặt ---------- */
-function saveEx(){const h=HIST().filter(x=>x.id!=S.cur.id);h.unshift(S.cur);LS('hist',h.slice(0,40))}
-function vHist(){const h=HIST();$('#app').innerHTML=`<div class="card"><h2>Đề đã làm</h2>${h.length?h.map(x=>{const t=x.R?Object.values(x.R).reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]):null;return`<div class="hist"><div><b>${x.sub}</b> – ${TYPES[x.ty]}<div class="muted">${x.date} · ${x.qs.length} câu${t&&t[1]?' · '+(t[0]/t[1]*10).toFixed(2)+'/10':' · chưa nộp'}</div></div><div class="row"><button class="s" onclick="open_(${x.id})">${x.done?'Xem lại':'Làm tiếp'}</button>${x.done?`<button class="s" onclick="redo(${x.id})">Làm lại</button>`:''}<button class="s" onclick="del(${x.id})">Xoá</button></div></div>`}).join(''):'<p class="muted">Chưa có đề nào.</p>'}</div>`}
+function numberAll(){
+ const h=HIST(),c={};let changed=false;
+ [...h].sort((a,b)=>a.id-b.id).forEach(x=>{const k=x.sub+'|'+x.ty;if(!x.no){x.no=(c[k]||0)+1;changed=true}c[k]=Math.max(c[k]||0,x.no)});
+ if(changed)LS('hist',h);return h;
+}
+function saveEx(){
+ const old=numberAll(),k=S.cur.sub+'|'+S.cur.ty,me=old.find(x=>x.id==S.cur.id);
+ if(!S.cur.no)S.cur.no=me?.no||Math.max(0,...old.filter(x=>x.sub+'|'+x.ty==k).map(x=>x.no))+1;
+ const h=old.filter(x=>x.id!=S.cur.id);h.unshift(S.cur);LS('hist',h.slice(0,40));
+}
+function vHist(){const h=numberAll();$('#app').innerHTML=`<div class="card"><h2>Đề đã làm</h2>${h.length?h.map(x=>{const t=x.R?Object.values(x.R).reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]):null;return`<div class="hist"><div><b>${x.sub}</b> – ${TYPES[x.ty]} · <b>Đề ${x.no}</b><div class="muted">${x.date} · ${x.qs.length} câu${t&&t[1]?' · '+(t[0]/t[1]*10).toFixed(2)+'/10':' · chưa nộp'}</div></div><div class="row"><button class="s" onclick="open_(${x.id})">${x.done?'Xem lại':'Làm tiếp'}</button>${x.done?`<button class="s" onclick="redo(${x.id})">Làm lại</button>`:''}<button class="s" onclick="del(${x.id})">Xoá</button></div></div>`}).join(''):'<p class="muted">Chưa có đề nào.</p>'}</div>`}
 function open_(id){setTimeout(()=>mj(document.body),80);const x=HIST().find(y=>y.id==id);S.cur=x;if(x.done){S.view='review'}else{S.view='exam';startTimer(x)}render();
  if(x.done){x.qs.forEach(q=>{if(q.an&&$('#an-'+q.id))$('#an-'+q.id).innerHTML=anHtml(q.an);if(q.es&&$('#es-'+q.id))$('#es-'+q.id).innerHTML=esHtml(q)})}}
 function redo(id){
  const x=HIST().find(y=>y.id==id);if(!x)return;
  const ex=JSON.parse(JSON.stringify(x));
- ex.id=Date.now();ex.ans={};ex.done=false;delete ex.R;
+ex.id=Date.now();delete ex.no;ex.ans={};ex.done=false;delete ex.R;
  ex.date=new Date().toLocaleString('vi-VN');
  ex.qs.forEach(q=>['ok','n','score','an','es','sample'].forEach(k=>delete q[k]));
  S.cur=ex;S.view='exam';startTimer(ex);saveEx();render();
