@@ -99,14 +99,26 @@ function render(){nav();({create:vCreate,hist:vHist,set:vSet,exam:()=>vExam(fals
  if(window.renderMathInElement)renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});}
 
 /* ---------- gemini ---------- */
+function parseJsonLoose(raw){
+ let s=String(raw||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
+ const start=s.search(/[\{\[]/), end=Math.max(s.lastIndexOf('}'),s.lastIndexOf(']'));
+ if(start>=0 && end>=start) s=s.slice(start,end+1);
+ s=s.replace(/,\s*([\]\}])/g,'$1');
+ return JSON.parse(s);
+}
 async function callG(body){
- const keys=(LS('key')||'').split(/[\s,;]+/).filter(Boolean);if(!keys.length)throw new Error('Chưa nhập API key Gemini (tab Cài đặt).');
- const models=(LS('model')||'gemini-2.5-flash,gemini-2.5-flash-lite').split(/[\s,;]+/).filter(Boolean);
+ const keys=(LS('key')||'').split(/[\s,;]+/).filter(Boolean);
+ if(!keys.length)throw new Error('Chưa nhập API key Gemini (tab Cài đặt).');
+ const mainM=(LS('model')||'gemini-2.5-flash,gemini-2.5-flash-lite').split(/[\s,;]+/).filter(Boolean);
+ const fbM=(LS('fallbacks')||'').split(/[\s,;]+/).filter(Boolean);
+ const models=[...new Set([...mainM,...fbM])];
  let last;
  for(let round=0;round<3;round++){
   for(const m of models)for(const key of keys){
    try{
-    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${key}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${key}`,{
+     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+    });
     const j=await r.json();
     if(!r.ok){last=new Error(j.error?.message||r.status);if(![429,500,503].includes(r.status)){last.fatal=1;throw last}continue}
     return j;
@@ -116,10 +128,15 @@ async function callG(body){
  }
  throw last;
 }
-const gtxt=j=>j.candidates[0].content.parts.map(p=>p.text||'').join('');
-async function gem(prompt){const j=await callG({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:1}});return JSON.parse(gtxt(j).replace(/```json|```/g,'').trim())}
-async function gemWeb(prompt){const j=await callG({contents:[{parts:[{text:prompt}]}],tools:[{google_search:{}}]});
- return{text:gtxt(j),links:(j.candidates[0].groundingMetadata?.groundingChunks||[]).map(c=>c.web).filter(w=>w&&w.uri)}}
+const gtxt=j=>j?.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
+async function gem(prompt){
+ const j=await callG({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.7}});
+ return parseJsonLoose(gtxt(j));
+}
+async function gemWeb(prompt){
+ const j=await callG({contents:[{parts:[{text:prompt}]}],tools:[{google_search:{}}]});
+ return{text:gtxt(j),links:(j?.candidates?.[0]?.groundingMetadata?.groundingChunks||[]).map(c=>c.web).filter(w=>w&&w.uri)}
+}
 const MO={delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false};
 function mj(el){if(el&&window.renderMathInElement)renderMathInElement(el,MO)}
 function setH(sel,h){const el=$(sel);if(el){el.innerHTML=h;mj(el)}}
@@ -176,7 +193,7 @@ function getTopics(ctx){
  return TPC[key]||(TPC[key]=(async()=>{
   const c=LS('topics')||{};if(c[key])return c[key];
   const r=await gem(`Môn ${ctx.sub} lớp 12 (SGK mới). ${ctx.mx?'Từ MA TRẬN/ĐẶC TẢ sau':'Từ chương trình môn học'}, liệt kê 15–30 đơn vị kiến thức nhỏ mà đề có thể hỏi (với Ngữ văn: các tác phẩm/đoạn trích/vấn đề nghị luận trong phạm vi). Mỗi mục: name (tên chủ đề), levels (các mức nhận thức có trong ma trận; không có thì ["Biết","Hiểu","Vận dụng"]), spec (yêu cầu cần đạt/dạng câu hỏi theo đặc tả, 1 câu ngắn).\nJSON: {"t":[{"name":"","levels":[""],"spec":""}]}\n${ctx.mx||''}`);
-  c[key]=r.t;LS('topics',c);return r.t})());
+  const list=Array.isArray(r?.t)&&r.t.length?r.t:[{name:ctx.sub,levels:['Biết','Hiểu','Vận dụng'],spec:''}];c[key]=list;LS('topics',c);return list})());
 }
 function pickSlots(T,n){
  const u=LS('use')||{},pool=shuffle(T).sort((a,b)=>(u[a.name]||0)-(u[b.name]||0));
@@ -215,7 +232,7 @@ Dùng LaTeX trong $...$ cho công thức. Đáp án phải đúng kiến thức.
 ${ctx.mx?'MA TRẬN GỐC (chỉ để tham chiếu phạm vi):\n'+ctx.mx.slice(0,5000):''}
 ${ctx.rf?'THAM KHẢO PHONG CÁCH ĐỀ MẪU:\n'+ctx.rf.slice(0,6000):''}
 Mã ngẫu nhiên: ${Math.random().toString(36).slice(2)}. Các câu đã ra gần đây (KHÔNG lặp ý, dạng hỏi):\n${av||'(chưa có)'}`;
- return(await gem(p)).q.slice(0,n).map((q,i)=>{const o={...q,type,topic:SL[i]?.name};if(type!='essay')return o;const pt=+q.points||+ctx.pts?.essay||2;return{...o,points:pt,scheme:normScheme(q.scheme,pt)}});
+ const res=await gem(p);const arr=Array.isArray(res?.q)?res.q:[];return arr.slice(0,n).map((q,i)=>{const o={...q,type,topic:SL[i]?.name};if(type!='essay')return o;const pt=+q.points||+ctx.pts?.essay||2;return{...o,points:pt,scheme:normScheme(q.scheme,pt)}});
 }
 async function genVan(ctx,n){
  const rd=ctx.tk=='hsg'?0:Math.min(5,n),wr=n-rd,T=await getTopics(ctx);
