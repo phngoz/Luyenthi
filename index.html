@@ -169,7 +169,29 @@ async function loadTo(el,id){$('#'+id).value=await readFile(el.files[0])}
 async function aiCount(){keep();const b=$('#bc');b.disabled=1;$('#st').innerHTML='<span class="spin"></span> AI đang đọc ma trận...';
  try{const r=await gem(`Đọc ma trận đề thi môn ${S.cfg.sub}, kì thi ${TYPES[S.cfg.ty]} lớp 12 (CT GDPT 2018). Xác định số câu từng định dạng và thời gian. Chỉ trả JSON: {"mcq":int,"tf":int,"short":int,"essay":int,"minutes":int}. Nếu ma trận không nói rõ, dùng cấu trúc đề tốt nghiệp mới nhất của môn.\nMA TRẬN:\n${S.cfg.mx||'(trống)'}`);
  S.cfg.n=[r.mcq|0,r.tf|0,r.short|0,r.essay|0,r.minutes||45];LS('cfg',S.cfg);render()}catch(e){$('#st').textContent='Lỗi: '+e.message;b.disabled=0}}
-
+const TPC={},rnd=a=>a[Math.random()*a.length|0];
+const hash=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return h};
+function getTopics(ctx){
+ const key=ctx.sub+'|'+hash(ctx.mx||'');
+ return TPC[key]||(TPC[key]=(async()=>{
+  const c=LS('topics')||{};if(c[key])return c[key];
+  const r=await gem(`Môn ${ctx.sub} lớp 12 (SGK mới). ${ctx.mx?'Từ MA TRẬN/ĐẶC TẢ sau':'Từ chương trình môn học'}, liệt kê 15–30 đơn vị kiến thức nhỏ mà đề có thể hỏi (với Ngữ văn: các tác phẩm/đoạn trích/vấn đề nghị luận trong phạm vi). Mỗi mục: name (tên chủ đề), levels (các mức nhận thức có trong ma trận; không có thì ["Biết","Hiểu","Vận dụng"]), spec (yêu cầu cần đạt/dạng câu hỏi theo đặc tả, 1 câu ngắn).\nJSON: {"t":[{"name":"","levels":[""],"spec":""}]}\n${ctx.mx||''}`);
+  c[key]=r.t;LS('topics',c);return r.t})());
+}
+function pickSlots(T,n){
+ const u=LS('use')||{},pool=shuffle(T).sort((a,b)=>(u[a.name]||0)-(u[b.name]||0));
+ const out=Array.from({length:n},(_,i)=>pool[i%pool.length]);
+ out.forEach(t=>u[t.name]=(u[t.name]||0)+1);LS('use',u);return out;
+}
+const ANG={
+ mcq:['định nghĩa/khái niệm','so sánh – phân biệt','tìm phát biểu SAI','tìm phát biểu ĐÚNG','tình huống thực tế','dữ kiện/số liệu/bảng/biểu đồ','nguyên nhân – hệ quả','sắp xếp/ghép đôi','suy luận nhiều bước','nhận định cần đánh giá'],
+ tf:['đoạn tư liệu + 4 nhận định','bảng số liệu','tình huống thực tế','thí nghiệm/mô hình','so sánh hai đối tượng'],
+ short:['tính toán ra số','đếm/xác định số lượng','đọc số liệu bảng/biểu đồ','năm/mốc/thứ tự','suy luận nhiều bước'],
+ essay:['nguyên nhân – diễn biến – kết quả','so sánh hai giai đoạn/đối tượng','nêu ý nghĩa – tác động','đánh giá một nhận định','liên hệ thực tiễn/bài học','chứng minh luận điểm']};
+const VTHEME=['lòng biết ơn','khát vọng và ý chí','trách nhiệm với cộng đồng','văn hoá đọc','bảo vệ môi trường','giữ gìn bản sắc dân tộc','con người trong thời đại AI','lòng tự trọng','sự tử tế','tuổi trẻ và lí tưởng','bản lĩnh trước thất bại','tình yêu quê hương','đối thoại giữa các thế hệ','sống chậm','lòng dũng cảm'];
+const VKIND=['văn bản nghị luận','văn bản thông tin','trích truyện/kí','trích thơ','bài báo nghị luận xã hội','tuỳ bút/tản văn'];
+const VQ=['luận đề','chỉ ra từ ngữ/hành động/chi tiết (trích)','biện pháp tu từ và tác dụng','hiệu quả nghệ thuật + ý nghĩa tư tưởng','hình ảnh – thông điệp – vì','ý nghĩa thông tin/chi tiết','giải thích ý kiến','nhận xét quan điểm/thái độ tác giả','đồng tình hay không + lí giải','bài học cho bản thân','phương thức biểu đạt/thể loại/ngôi kể'];
+const VW=['so sánh hình tượng','so sánh nghệ thuật biểu hiện','so sánh cảm hứng chủ đạo','đánh giá một nhận định','phân tích vẻ đẹp nhân vật/hình tượng','phân tích một đoạn thơ/đoạn văn','bàn về một ý kiến về văn học'];
 const SPEC={
  mcq:'câu trắc nghiệm 4 đáp án, đúng 1. JSON: {"q":[{"text":"","options":["","","",""],"answer":0,"explanation":""}]} (answer là chỉ số 0-3, 4 phương án không có chữ A,B,C,D đứng đầu, phương án nhiễu phải hợp lí, bám lỗi sai thường gặp).',
  tf:'câu trắc nghiệm đúng/sai: mỗi câu có 1 dữ kiện/ngữ cảnh và 4 mệnh đề a,b,c,d, mỗi mệnh đề đúng hoặc sai độc lập. JSON: {"q":[{"text":"dữ kiện","statements":[{"t":"","a":true}],"explanation":""}]} (explanation giải thích từng mệnh đề a,b,c,d, mỗi mệnh đề một dòng).',
@@ -180,25 +202,36 @@ const normScheme=(sc,total)=>{sc=(sc||[]).filter(s=>s&&s.y&&!/^Câu\s*\d/i.test(
 const GT=sub=>`QUY CÁCH ĐÁP ÁN GỢI Ý: viết GẠCH Ý, mỗi ý một dòng bắt đầu bằng "- ", ngắn gọn, TUYỆT ĐỐI không viết thành đoạn văn.${sub=='Toán'?' Môn Toán: trình bày từng bước bằng kí hiệu toán học trong $...$ (⇔, ⇒, ∴, ∈, ≥, ...), tối thiểu chữ, mỗi dòng một bước biến đổi, dòng cuối là kết luận.':''}`;
 async function genType(type,n,ctx){
  if(!n)return[];
- const av=(LS('stems')||[]).slice(-60).map(s=>'- '+s).join('\n');
- let extra=ctx.sub=='Lịch sử'&&ctx.tk=='hsg'?'\n'+HSG_SU:'';
- const p=`Bạn là giáo viên ra đề môn ${ctx.sub} lớp 12, bám sát SGK mới nhất (CT GDPT 2018: Kết nối tri thức, Chân trời sáng tạo, Cánh diều) và cấu trúc đề tốt nghiệp THPT mới nhất. Kì thi: ${TYPES[ctx.tk]}.
+ const T=await getTopics(ctx),SL=pickSlots(T,n),AA=shuffle(ANG[type]);
+ const slots=SL.map((t,i)=>`Câu ${i+1}: chủ đề "${t.name}" (đặc tả: ${t.spec}); mức nhận thức: ${rnd(t.levels)}; kiểu hỏi: ${AA[i%AA.length]}`).join('\n');
+ const av=(LS('stems')||[]).slice(-120).map(s=>'- '+s).join('\n');
+ const extra=ctx.sub=='Lịch sử'&&ctx.tk=='hsg'?'\n'+HSG_SU:'';
+ const p=`Bạn là giáo viên ra đề môn ${ctx.sub} lớp 12, bám sát SGK mới nhất (CT GDPT 2018) và cấu trúc đề tốt nghiệp THPT mới nhất. Kì thi: ${TYPES[ctx.tk]}.
 Hãy ra ${n} ${SPEC[type].replace(/\{P\}/g,ctx.pts.essay)}
+PHÂN CÔNG TỪNG CÂU (bắt buộc bám đúng chủ đề, nằm trong phạm vi ma trận, đúng thứ tự):
+${slots}
+YÊU CẦU ĐA DẠNG: mỗi lần ra đề phải KHÁC HẲN các lần trước về kiến thức cụ thể được hỏi, ngữ cảnh, số liệu, cách đặt câu hỏi và đáp án; không lặp mô-típ câu cũ dù cùng chủ đề; không chép lại câu đã ra.
 Dùng LaTeX trong $...$ cho công thức. Đáp án phải đúng kiến thức. ${GT(ctx.sub)}${extra}
-${ctx.mx?'BÁM SÁT MA TRẬN SAU (chủ đề, mức độ nhận thức):\n'+ctx.mx:''}
+${ctx.mx?'MA TRẬN GỐC (chỉ để tham chiếu phạm vi):\n'+ctx.mx.slice(0,5000):''}
 ${ctx.rf?'THAM KHẢO PHONG CÁCH ĐỀ MẪU:\n'+ctx.rf.slice(0,6000):''}
-Mã ngẫu nhiên để đề khác lần trước: ${Math.random().toString(36).slice(2)}. KHÔNG lặp lại các câu đã ra sau:\n${av||'(chưa có)'}`;
- return(await gem(p)).q.slice(0,n).map(q=>{if(type!='essay')return{...q,type};const pt=+q.points||+ctx.pts?.essay||2;return{...q,type,points:pt,scheme:normScheme(q.scheme,pt)}});
+Mã ngẫu nhiên: ${Math.random().toString(36).slice(2)}. Các câu đã ra gần đây (KHÔNG lặp ý, dạng hỏi):\n${av||'(chưa có)'}`;
+ return(await gem(p)).q.slice(0,n).map((q,i)=>{const o={...q,type,topic:SL[i]?.name};if(type!='essay')return o;const pt=+q.points||+ctx.pts?.essay||2;return{...o,points:pt,scheme:normScheme(q.scheme,pt)}});
 }
 async function genVan(ctx,n){
- const rd=ctx.tk=='hsg'?0:Math.min(5,n),wr=n-rd,av=(LS('stems')||[]).slice(-40).map(s=>'- '+s).join('\n');
- const base=`Bạn là giáo viên Ngữ văn 12 giỏi, ra đề ${TYPES[ctx.tk]} bám CT GDPT 2018.${ctx.rf?'\nĐỀ MẪU THAM KHẢO:\n'+ctx.rf.slice(0,6000):''}\n${VAN}\nMã ngẫu nhiên ${Math.random().toString(36).slice(2)}. Không lặp đề đã ra:\n${av||'(chưa có)'}`;
+ const rd=ctx.tk=='hsg'?0:Math.min(5,n),wr=n-rd,T=await getTopics(ctx);
+ const av=(LS('stems')||[]).slice(-40).map(s=>'- '+s).join('\n'),vs=(LS('vsrc')||[]).slice(-15).map(s=>'- '+s).join('\n');
+ const base=`Bạn là giáo viên Ngữ văn 12 giỏi, ra đề ${TYPES[ctx.tk]} bám CT GDPT 2018.${ctx.rf?'\nĐỀ MẪU THAM KHẢO:\n'+ctx.rf.slice(0,6000):''}\n${VAN}\nMã ngẫu nhiên ${Math.random().toString(36).slice(2)}. Phải KHÁC HẲN các lần ra trước về ngữ liệu, đề tài, đoạn trích, cách hỏi. Không lặp:\n${av||'(chưa có)'}\nNgữ liệu/đề tài đã dùng gần đây:\n${vs||'(chưa có)'}`;
  const mx=ctx.mx?'\nMA TRẬN (chỉ lấy phần liên quan đến yêu cầu của lần ra đề này, bỏ qua phần còn lại):\n'+ctx.mx:'';
  const jobs=[],RT=ctx.tk=='p15'?10:4;
- if(rd)jobs.push(gem(`${base}${mx}\n${VDOC}\nLần này CHỈ ra phần ĐỌC HIỂU (không ra phần làm văn): ĐÚNG ${rd} câu trên MỘT văn bản (nghị luận/thông tin/văn học đúng chương trình). Văn bản phải là ngữ liệu THẬT có nguồn rõ; nếu không chắc nguồn thật thì tự viết ~300 chữ và ghi "Ngữ liệu tự biên soạn". Câu hỏi đi từ nhận biết đến vận dụng, đa dạng dạng (luận đề, chỉ ra từ/hành động, biện pháp tu từ, hiệu quả/ý nghĩa, thông điệp, giải thích ý kiến, nhận xét quan điểm/thái độ, bày tỏ quan điểm). Trường "text" chỉ ghi nội dung câu hỏi, không ghi số câu hay mức độ. "scheme" là hướng dẫn chấm gạch ý đúng mẫu trên: MỖI phần tử là MỘT ý ngắn có điểm (không gộp nhiều ý vào một phần tử), ý nào cần trích thì trích đúng từ ngữ trong văn bản.\nJSON: {"passage":"","source":"","questions":[{"text":"","points":0.5,"scheme":[{"y":"","pts":0.25}]}]}`).then(r=>{const qs=r.questions.slice(0,rd),sp=qs.reduce((a,q)=>a+(+q.points||0),0)||1;return qs.map((q,i)=>{const pt=Math.round((+q.points||.5)/sp*RT*100)/100;return{type:'essay',kind:'read',text:String(q.text).replace(/^Câu\s*\d+\s*(\([^)]*\))?\s*[:.]?\s*/i,''),points:pt,scheme:normScheme(q.scheme,pt),...(i?{}:{passage:r.passage,source:r.source})}})}));
- if(wr){const WP=ctx.tk=='hsg'?Array(wr).fill(20/wr):ctx.tk=='tn'?(wr>1?[2,4]:[6]):[6];
+ if(rd){const th=rnd(VTHEME),kd=rnd(VKIND),ql=shuffle(VQ).slice(0,rd).map((x,i)=>`Câu ${i+1}: ${x}`).join('\n');
+  jobs.push(gem(`${base}${mx}\n${VDOC}\nLần này CHỈ ra phần ĐỌC HIỂU (không ra phần làm văn): ĐÚNG ${rd} câu trên MỘT văn bản. Đề tài lần này: ${th}; loại văn bản: ${kd} (nếu ma trận quy định đề tài/loại văn bản thì ưu tiên ma trận). Dạng từng câu hỏi (đúng thứ tự, xếp từ nhận biết đến vận dụng):\n${ql}\nVăn bản phải là ngữ liệu THẬT có nguồn rõ; nếu không chắc nguồn thật thì tự viết ~300 chữ và ghi "Ngữ liệu tự biên soạn". Trường "text" chỉ ghi nội dung câu hỏi, không ghi số câu hay mức độ. "scheme" là hướng dẫn chấm gạch ý đúng mẫu trên: MỖI phần tử là MỘT ý ngắn có điểm, ý nào cần trích thì trích đúng từ ngữ trong văn bản.\nJSON: {"passage":"","source":"","questions":[{"text":"","points":0.5,"scheme":[{"y":"","pts":0.25}]}]}`).then(r=>{
+   const L=LS('vsrc')||[];L.push((r.source||'')+' | '+th);LS('vsrc',L.slice(-30));
+   const qs=r.questions.slice(0,rd),sp=qs.reduce((a,q)=>a+(+q.points||0),0)||1;
+   return qs.map((q,i)=>{const pt=Math.round((+q.points||.5)/sp*RT*100)/100;return{type:'essay',kind:'read',topic:i?undefined:th,text:String(q.text).replace(/^Câu\s*\d+\s*(\([^)]*\))?\s*[:.]?\s*/i,''),points:pt,scheme:normScheme(q.scheme,pt),...(i?{}:{passage:r.passage,source:r.source})}})}));}
+ if(wr){const WP=ctx.tk=='hsg'?Array(wr).fill(20/wr):ctx.tk=='tn'?(wr>1?[2,4]:[6]):[6],SL=pickSlots(T,wr),VV=shuffle(VW);
+  const sl=SL.map((t,i)=>`Đề ${i+1}: phạm vi "${t.name}" (${t.spec}); hướng hỏi: ${VV[i%VV.length]}`).join('\n');
   const cl=t=>{t=String(t);const m=t.search(/PHẦN\s*II/i);if(m>=0)t=t.slice(m).replace(/^PHẦN\s*II\.?[^\n(]*(\([^)]*\))?\s*[:.]?\s*/i,'');return t.trim()};
-  jobs.push(gem(`${base}${mx}\nLần này CHỈ ra phần LÀM VĂN (không ra đọc hiểu): ĐÚNG ${wr} đề. ${ctx.tk=='hsg'?'Mỗi đề là một câu nghị luận (xã hội hoặc văn học) mức học sinh giỏi, có nhận định/ý kiến cần bàn luận.':ctx.tk=='tn'?(wr>1?'Câu 1 nghị luận xã hội ~200 chữ; câu 2 nghị luận văn học ~600 chữ.':'Một đề nghị luận văn học ~600 chữ.'):'Một đề nghị luận văn học ~600 chữ (phân tích, hoặc so sánh/đánh giá hai đoạn thơ/văn), kèm ngữ liệu thơ/văn đầy đủ trong đề.'} Trường "text" CHỈ gồm đề viết (kèm ngữ liệu thơ/văn nếu cần): TUYỆT ĐỐI không đưa văn bản đọc hiểu, không đưa câu hỏi đọc hiểu, không ghi "PHẦN I/PHẦN II". "scheme" là DÀN Ý CHI TIẾT chấm điểm của riêng bài viết: Mở bài; từng luận điểm Thân bài (kèm ý nhỏ); Kết bài. Chỉ trích thơ/văn THẬT, tuyệt đối không bịa trích dẫn.\nJSON: {"q":[{"text":"","scheme":[{"y":"","pts":0}]}]}`).then(r=>r.q.slice(0,wr).map((q,i)=>({type:'essay',kind:'write',text:cl(q.text),points:WP[i]||2,scheme:normScheme(q.scheme,WP[i]||2)}))));}
+  jobs.push(gem(`${base}${mx}\nLần này CHỈ ra phần LÀM VĂN (không ra đọc hiểu): ĐÚNG ${wr} đề, theo phân công:\n${sl}\nChọn đoạn trích/ngữ liệu và cách đặt yêu cầu KHÁC các lần trước (trong phạm vi tác phẩm của ma trận). ${ctx.tk=='hsg'?'Mức học sinh giỏi, có nhận định/ý kiến cần bàn luận.':ctx.tk=='tn'?(wr>1?'Câu 1 nghị luận xã hội ~200 chữ; câu 2 nghị luận văn học ~600 chữ.':'Nghị luận văn học ~600 chữ.'):'Nghị luận văn học ~600 chữ, kèm ngữ liệu thơ/văn đầy đủ trong đề.'} Trường "text" CHỈ gồm đề viết (kèm ngữ liệu nếu cần): TUYỆT ĐỐI không đưa văn bản/câu hỏi đọc hiểu, không ghi "PHẦN I/PHẦN II". "scheme" là DÀN Ý CHI TIẾT chấm điểm của riêng bài viết: Mở bài; từng luận điểm Thân bài (kèm ý nhỏ); Kết bài. Chỉ trích thơ/văn THẬT, không bịa.\nJSON: {"q":[{"text":"","scheme":[{"y":"","pts":0}]}]}`).then(r=>r.q.slice(0,wr).map((q,i)=>({type:'essay',kind:'write',topic:SL[i]?.name,text:cl(q.text),points:WP[i]||2,scheme:normScheme(q.scheme,WP[i]||2)}))));}
  return(await Promise.all(jobs)).flat();
 }
 async function gen(){
@@ -223,7 +256,7 @@ const kq=q=>{if(!q.scheme?.length)return'';let last,h='';q.scheme.forEach(s=>{if
 const pl=t=>`<span style="white-space:pre-line">${esc(t)}</span>`;
 function vExam(rv){
  const ex=S.cur,by=t=>ex.qs.filter(q=>q.type==t);let n=0,L='';
- const qtxt=q=>`<div class="q${rv&&q.type!='essay'&&!q.ok?' y':''}"><span class="n">Câu ${q.no}.</span> ${q.type=='essay'?`<i class="muted">(${q.points??ex.pts.essay} điểm)</i> `:''}${rv&&q.type!='essay'?`<span class="tag ${q.ok?'ok':'bad'}">${q.ok?'Đúng':q.type=='tf'?q.n+'/4 ý đúng':'Sai'}</span>`:''} <span>${esc(q.text)}</span>`;
+ const qtxt=q=>`<div class="q${rv&&q.type!='essay'&&!q.ok?' y':''}"><span class="n">Câu ${q.no}.</span>${rv&&q.topic?` <span class="tag" style="background:#e3eefa;color:#2b4f7a">${esc(q.topic)}</span>`:''} ${q.type=='essay'?`<i class="muted">(${q.points??ex.pts.essay} điểm)</i> `:''}${rv&&q.type!='essay'?`<span class="tag ${q.ok?'ok':'bad'}">${q.ok?'Đúng':q.type=='tf'?q.n+'/4 ý đúng':'Sai'}</span>`:''} <span>${esc(q.text)}</span>`;
  by('mcq').length&&(L+=sec('Phần I. Trắc nghiệm nhiều lựa chọn'),by('mcq').forEach(q=>{q.no=++n;L+=qtxt(q)+q.options.map((o,i)=>`<div class="opt"><b>${'ABCD'[i]}.</b> ${esc(o)}</div>`).join('')+(rv?`<div class="exp"><b>Đáp án: ${'ABCD'[q.answer]}.</b><br>${pl(q.explanation)}</div><div id="an-${q.id}"></div>`:'')+'</div>'}));
  by('tf').length&&(L+=sec('Phần II. Trắc nghiệm đúng/sai'),by('tf').forEach(q=>{q.no=++n;L+=qtxt(q)+q.statements.map((s,i)=>`<div class="opt"><b>${'abcd'[i]})</b> ${esc(s.t)}</div>`).join('')+(rv?`<div class="exp"><b>Đáp án: ${q.statements.map((s,i)=>'abcd'[i]+'-'+(s.a?'Đ':'S')).join(', ')}.</b><br>${pl(q.explanation)}</div><div id="an-${q.id}"></div>`:'')+'</div>'}));
  by('short').length&&(L+=sec('Phần III. Trả lời ngắn'),by('short').forEach(q=>{q.no=++n;L+=qtxt(q)+(rv?`<div class="exp"><b>Đáp án: ${esc(q.answer)}.</b><br>${pl(q.explanation)}</div><div id="an-${q.id}"></div>`:'')+'</div>'}));
