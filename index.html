@@ -291,10 +291,18 @@ async function sampleEssay(ex,q){
 
 /* ---------- lịch sử & cài đặt ---------- */
 function saveEx(){const h=HIST().filter(x=>x.id!=S.cur.id);h.unshift(S.cur);LS('hist',h.slice(0,40))}
-function vHist(){const h=HIST();$('#app').innerHTML=`<div class="card"><h2>Đề đã làm</h2>${h.length?h.map(x=>{const t=x.R?Object.values(x.R).reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]):null;return`<div class="hist"><div><b>${x.sub}</b> – ${TYPES[x.ty]}<div class="muted">${x.date} · ${x.qs.length} câu${t&&t[1]?' · '+(t[0]/t[1]*10).toFixed(2)+'/10':' · chưa nộp'}</div></div><div class="row"><button class="s" onclick="open_(${x.id})">${x.done?'Xem lại':'Làm tiếp'}</button><button class="s" onclick="del(${x.id})">Xoá</button></div></div>`}).join(''):'<p class="muted">Chưa có đề nào.</p>'}</div>`}
+function vHist(){const h=HIST();$('#app').innerHTML=`<div class="card"><h2>Đề đã làm</h2>${h.length?h.map(x=>{const t=x.R?Object.values(x.R).reduce((a,b)=>[a[0]+b[0],a[1]+b[1]],[0,0]):null;return`<div class="hist"><div><b>${x.sub}</b> – ${TYPES[x.ty]}<div class="muted">${x.date} · ${x.qs.length} câu${t&&t[1]?' · '+(t[0]/t[1]*10).toFixed(2)+'/10':' · chưa nộp'}</div></div><div class="row"><button class="s" onclick="open_(${x.id})">${x.done?'Xem lại':'Làm tiếp'}</button>${x.done?`<button class="s" onclick="redo(${x.id})">Làm lại</button>`:''}<button class="s" onclick="del(${x.id})">Xoá</button></div></div>`}).join(''):'<p class="muted">Chưa có đề nào.</p>'}</div>`}
 function open_(id){setTimeout(()=>mj(document.body),80);const x=HIST().find(y=>y.id==id);S.cur=x;if(x.done){S.view='review'}else{S.view='exam';startTimer(x)}render();
  if(x.done){x.qs.forEach(q=>{if(q.an&&$('#an-'+q.id))$('#an-'+q.id).innerHTML=anHtml(q.an);if(q.es&&$('#es-'+q.id))$('#es-'+q.id).innerHTML=esHtml(q)})}}
-function del(id){LS('hist',HIST().filter(x=>x.id!=id));render()}
+function redo(id){
+ const x=HIST().find(y=>y.id==id);if(!x)return;
+ const ex=JSON.parse(JSON.stringify(x));
+ ex.id=Date.now();ex.ans={};ex.done=false;delete ex.R;
+ ex.date=new Date().toLocaleString('vi-VN');
+ ex.qs.forEach(q=>['ok','n','score','an','es','sample'].forEach(k=>delete q[k]));
+ S.cur=ex;S.view='exam';startTimer(ex);saveEx();render();
+}
+ function del(id){LS('hist',HIST().filter(x=>x.id!=id));render()}
 function vSet(){$('#app').innerHTML=`<div class="card"><h2>Cài đặt</h2><div class="grid" style="margin-top:12px">
  <div><label>Gemini API key (nhiều key: cách nhau dấu phẩy)</label><input id="k" type="password" value="${esc(LS('key')||'')}" placeholder="AIza..."></div>
  <div><label>Model (nhiều model: cách nhau dấu phẩy, thử lần lượt)</label><input id="m" value="${esc(LS('model')||'gemini-2.5-flash,gemini-2.5-flash-lite')}"></div>
