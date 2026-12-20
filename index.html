@@ -319,20 +319,37 @@ async function submit(auto){
 const anHtml=a=>`<div class="an" style="white-space:pre-line"><b>Sai ở đâu:</b> ${esc(a.where)}\n<b>Vì sao tư duy sai:</b> ${esc(a.why)}\n<b>Cách sửa:</b> ${esc(a.fix)}</div>`;
 async function gradeGroup(ex,qs){
  const bar=LS('barem')||'',pg=qs.find(q=>q.passage)?.passage||'';
- try{
-  const r=await gem(`Bạn là giám khảo chấm thi THPT môn ${ex.sub} lớp 12, chấm nghiêm, đúng chuẩn trình bày đi thi.
+ const prompt=`Bạn là giám khảo chấm thi THPT môn ${ex.sub} lớp 12, chấm nghiêm, đúng chuẩn trình bày đi thi.
 ${ex.sub=='Ngữ văn'?VAN:''}
 ${bar?'BAREM/CÁCH TRÌNH BÀY MẪU CỦA GIÁO VIÊN (ưu tiên áp dụng):\n'+bar.slice(0,6000):''}
 ${pg?'VĂN BẢN ĐỌC HIỂU:\n'+pg+'\n':''}Chấm từng câu theo đúng thang ý trong "scheme" (mỗi ý có điểm tối đa; cho điểm từng ý, tổng không vượt diemToiDa). Nhận xét ngắn, gạch ý, nêu đúng chỗ sai/thiếu.${ex.sub=='Ngữ văn'?'':' Học sinh trình bày theo kiểu gạch ý: chấm theo từng ý, KHÔNG trừ điểm vì thiếu mở bài/kết bài, KHÔNG nhận xét bố cục bài văn.'}${ex.sub=='Toán'?' Môn Toán: chỉ ra bước sai và viết lại bước đúng bằng kí hiệu toán học $...$.':''}
 CÁC CÂU: ${JSON.stringify(qs.map(q=>({id:q.id,kind:q.kind||'',de:q.text,diemToiDa:q.points,scheme:q.scheme,baiLam:ex.ans[q.id]||'(bỏ trống)'})))}
-Trả JSON: ${ex.sub=='Ngữ văn'?'{"r":[{"id":"","score":0,"checks":[{"y":"ý trong scheme","got":true,"pts":0,"comment":"ngắn gọn"}],"structure":"CHỈ với bài làm văn: nhận xét bố cục; nếu sai/không rõ thì gợi ý lại bố cục chuẩn mở–thân–kết dạng gạch ý; câu đọc hiểu để rỗng","rewrite":"1–2 câu/ý của học sinh viết lại hay hơn (nếu có); không cần thì để rỗng"}]}':'{"r":[{"id":"","score":0,"checks":[{"y":"ý trong scheme","got":true,"pts":0,"comment":"ngắn gọn"}],"fix":"các ý còn thiếu hoặc sai, viết lại đúng dạng gạch ý ngắn (không viết đoạn văn)"}]}'}`);
- if(!Array.isArray(r?.r)||!r.r.length)throw new Error('AI không trả về bảng chấm hợp lệ.');
-  (Array.isArray(r?.r)?r.r:[]).forEach(a=>{const q=ex.qs.find(x=>x.id==a.id);if(!q)return;q.score=Math.min(q.points||ex.pts.essay,Math.max(0,+a.score||0));q.es=a;setH('#es-'+q.id,esHtml(q))});
+BẮT BUỘC trả JSON: ${ex.sub=='Ngữ văn'?'{"r":[{"id":"","score":0,"checks":[{"y":"ý trong scheme","got":true,"pts":0,"comment":"ngắn gọn"}],"structure":"","rewrite":""}]}':'{"r":[{"id":"","score":0,"checks":[{"y":"ý trong scheme","got":true,"pts":0,"comment":"ngắn gọn"}],"fix":""}]}'}`;
+ const pickRows=r=>Array.isArray(r?.r)?r.r:(Array.isArray(r?.results)?r.results:(Array.isArray(r?.grades)?r.grades:(Array.isArray(r?.items)?r.items:(Array.isArray(r)?r:[]))));
+ try{
+  let r=await gem(prompt);
+  let rows=pickRows(r);
+  if(!rows.length){
+   r=await gem(prompt+'\nNhắc lại: chỉ trả object {"r":[...]} có đủ "id", "score", "checks".');
+   rows=pickRows(r);
+  }
+  if(!rows.length)throw new Error('AI không trả về bảng chấm hợp lệ.');
+  rows.forEach((a,i)=>{
+   const q=ex.qs.find(x=>x.id==a.id)||qs[i];
+   if(!q)return;
+   const maxP=q.points||ex.pts.essay;
+   const checks=Array.isArray(a.checks)?a.checks:[];
+   const sumPts=checks.reduce((s,c)=>s+(+c?.pts||0),0);
+   const rawScore=a.score!=null?+a.score:sumPts;
+   q.score=Math.min(maxP,Math.max(0,isFinite(rawScore)?rawScore:0));
+   q.es={...a,checks};
+   setH('#es-'+q.id,esHtml(q));
+  });
   grade(ex);saveEx();if($('#sum'))summary();
  }catch(e){qs.forEach(q=>setH('#es-'+q.id,'Lỗi chấm: '+esc(e.message)))}
 }
 const li=a=>(a||[]).map(x=>`<li>${esc(x)}</li>`).join('');
-const esHtml=q=>{const r=q.es||{};return`<div class="exp"><b>Điểm: ${q.score??0} / ${q.points??S.cur.pts.essay}</b><ul>${(r.checks||[]).map(c=>`<li><span class="tag ${c.got?'ok':'bad'}">${c.got?'Có':'Thiếu'}</span> <b>${esc(c.y)}</b> (${c.pts??0}đ) – ${esc(c.comment)}</li>`).join('')}</ul>${r.structure?`<b>Bố cục:</b> ${pl(r.structure)}<br>`:''}${r.fix?`<b>Cần bổ sung/sửa:</b> ${pl(r.fix)}`:''}${r.rewrite?`<b>Gợi ý viết hay hơn:</b> ${pl(r.rewrite)}`:''}</div>${q.kind=='write'?`<div id="sm-${q.id}">${q.sample?smHtml(q):`<button class="s" style="margin-top:8px" onclick="sampleEssay(S.cur,S.cur.qs.find(x=>x.id=='${q.id}'))">Tạo bài văn mẫu + câu nói có thật (tra Google)</button>`}</div>`:''}`};
+const esHtml=q=>{const r=q.es||{};return`<div class="exp"><b>Điểm: ${q.score??0} / ${q.points??S.cur.pts.essay}</b><ul>${(Array.isArray(r.checks)?r.checks:[]).map(c=>`<li><span class="tag ${c.got?'ok':'bad'}">${c.got?'Có':'Thiếu'}</span> <b>${esc(c.y)}</b> (${c.pts??0}đ) – ${esc(c.comment)}</li>`).join('')}</ul>${r.structure?`<b>Bố cục:</b> ${pl(r.structure)}<br>`:''}${r.fix?`<b>Cần bổ sung/sửa:</b> ${pl(r.fix)}`:''}${r.rewrite?`<b>Gợi ý viết hay hơn:</b> ${pl(r.rewrite)}`:''}</div>${q.kind=='write'?`<div id="sm-${q.id}">${q.sample?smHtml(q):`<button class="s" style="margin-top:8px" onclick="sampleEssay(S.cur,S.cur.qs.find(x=>x.id=='${q.id}'))">Tạo bài văn mẫu + câu nói có thật (tra Google)</button>`}</div>`:''}`};
 const smHtml=q=>`<div class="exp"><b>Bài văn mẫu và câu nói có thật</b> <span class="muted">(AI có tra Google – hãy tự kiểm chứng lại trước khi dùng)</span><pre class="w">${esc(q.sample.text)}</pre>${q.sample.links.length?'<b>Link nguồn:</b><ul>'+q.sample.links.map(l=>/^https?:/.test(l.uri)?`<li><a href="${esc(l.uri)}" target="_blank" rel="noopener">${esc(l.title||l.uri)}</a></li>`:'').join('')+'</ul>':''}</div>`;
 async function sampleEssay(ex,q){
  setH('#sm-'+q.id,'<span class="spin"></span> Đang tra cứu Google và viết bài mẫu...');
