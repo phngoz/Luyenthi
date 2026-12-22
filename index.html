@@ -71,6 +71,7 @@ pre.w{white-space:pre-wrap;font:inherit;margin:4px 0}
 .b.tf1.bad,.b.tf0.bad{background:var(--bad);border-color:var(--bad);color:#fff}
 .b.tf1.key,.b.tf0.key{background:#ffd54f;border-color:#c99a00;color:#4a3800}
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <header><h1>Luyện đề AI · Ôn thi THPT</h1><nav id="nav"></nav></header>
@@ -437,5 +438,6 @@ let st;function autoSync(){clearTimeout(st);if(LS('sync'))st=setTimeout(()=>sync
 if(LS('sync'))syncNow().then(()=>render()).catch(()=>{});
  render();
 </script>
+<script src="patch.js"></script>
 </body>
 </html>
