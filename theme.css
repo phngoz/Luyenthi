@@ -1,0 +1,51 @@
+/* ===== ĐỔI MÀU: chỉ sửa 7 dòng dưới đây, màu đặc (không loang) ===== */
+:root{
+ --head:#17406d;   /* nền thanh tiêu đề trên cùng */
+ --navy:#17406d;   /* màu chữ tiêu đề, viền phiếu, thanh Đúng/Sai */
+ --blue:#2f8bdc;   /* màu nút chính, tên phần (Phần I, II...), điểm nhấn */
+ --gold:#ffb703;   /* đường kẻ dưới thanh tiêu đề */
+ --bg:#eef5fc;     /* nền trang */
+ --card:#ffffff;   /* nền thẻ */
+ --line:#cfe0f1;   /* màu viền */
+}
+[data-theme=dark]{--head:#0b1220;--navy:#9cc7f2;--blue:#4aa0ee;--gold:#ffb703;--bg:#0f1826;--card:#172336;--line:#2b3b55;--ink:#e8eef7;--mute:#9db0c8}
+/* ===== Phần dưới dùng lại các màu ở trên, không cần sửa ===== */
+body{background:var(--bg)}
+header{background:var(--head);border-bottom:3px solid var(--gold)}
+header h1{color:#fff}
+nav{align-items:center}
+nav button{border-radius:8px}
+nav button.on,nav button:hover{background:#fff;color:var(--head);border-color:#fff}
+.streak{margin-left:4px;font-size:13px;color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:5px 12px}
+.card{border-radius:12px;box-shadow:none}
+h1,h2,h3{color:var(--navy)}
+button.p{background:var(--blue);border:1px solid var(--blue);border-radius:8px;box-shadow:none}
+button.p:hover{background:var(--navy);border-color:var(--navy)}
+button.s{border-radius:8px;color:var(--blue);border-color:var(--blue);background:transparent}
+button.s:hover{background:var(--bg)}
+input,select,textarea{border-radius:8px;background:var(--card);color:var(--ink);border-color:var(--line)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--blue);border-color:var(--blue)}
+.sec{background:var(--blue);border-radius:8px;padding:6px 14px}
+.note{background:var(--bg);border-left-color:var(--blue);border-radius:8px}
+.score{color:var(--blue);background:none;-webkit-background-clip:border-box;background-clip:border-box}
+.tfh{background:var(--navy);color:var(--card)}
+.tag{background:var(--bg);color:var(--blue)}
+.sheet{border-color:var(--navy);border-radius:10px;background:var(--card)}
+.bar{display:grid;grid-template-columns:minmax(120px,1.2fr) 3fr 52px;gap:12px;align-items:center;padding:6px 0}
+.bar b{text-align:right}.barx{height:10px;background:var(--bg);border-radius:99px;overflow:hidden}.barx i{display:block;height:100%;background:var(--blue);border-radius:99px}
+#pomo{position:fixed;right:16px;bottom:16px;z-index:30;text-align:right}#pomo .card{width:240px;text-align:center;margin:8px 0 0;padding:14px}
+.pt{font:700 36px 'Source Serif 4',serif;color:var(--blue)}
+[data-theme=dark] .sheet,[data-theme=dark] .exp,[data-theme=dark] .tfb,[data-theme=dark] .tfg .tfr:nth-child(even),[data-theme=dark] .tfx{background:var(--card)!important}
+[data-theme=dark] .b{border-color:#9db0c8}[data-theme=dark] .b.sel{background:#e8eef7;color:#0f1826}
+[data-theme=dark] .an{background:#2a2a1f}[data-theme=dark] .sh{background:var(--card);color:var(--ink);border-color:#9db0c8}
+/* phiếu Phần III: lưới số theo đúng phiếu thật */
+.sab{border:1.5px solid var(--navy);border-radius:8px;margin:8px 0;overflow:hidden;background:var(--card)}
+.sab.tok{border-color:var(--ok)}.sab.tno{border-color:var(--bad)}
+.sah{background:var(--navy);color:var(--card);padding:3px 10px;font-size:12px;font-weight:600}
+.sab.tok .sah{background:var(--ok)}.sab.tno .sah{background:var(--bad)}
+.sag{display:flex;gap:6px;justify-content:center;padding:8px 4px}
+.sac{display:flex;flex-direction:column;align-items:center;gap:2px}
+.sac .b{margin:0}.sac .b.off{visibility:hidden;cursor:default}
+.sav{width:23px;height:23px;border:1.5px solid var(--navy);text-align:center;font-weight:700;font-size:13px;line-height:20px;margin-bottom:3px}
+.sal{width:23px;height:23px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--mute)}
+@media print{header,#pomo,.sheet button{display:none!important}.exam{grid-template-columns:1fr}.sheet{position:static;max-height:none}body{background:#fff}}
